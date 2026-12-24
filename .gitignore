@@ -1,0 +1,17 @@
+node_modules/
+.next/
+out/
+.env*
+!.env.example
+!.env.local.example
+pc-worker/.venv/
+pc-worker/venv/
+pc-worker/__pycache__/
+pc-worker/kayitlar/
+kayitlar/
+*.wav
+*.pcm
+*.pyc
+esp32/secrets.h
+.DS_Store
+Thumbs.db
