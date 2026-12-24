@@ -36,21 +36,24 @@ export async function POST(req: Request) {
   }
 
   const localId = String(body.local_id || crypto.randomUUID()).slice(0, 160);
-  const { data, error } = await supabaseAdmin
-    .from("sessions")
-    .insert({
-      course,
-      topic,
-      status: "done",
-      audio_path: `local:${localId}`,
-      duration_sec: Number.isFinite(duration) && duration > 0 ? duration : 0,
-      transcript,
-      notes_json: notes,
-      note_line: noteLine,
-    })
-    .select("id,created_at")
-    .single();
+  const audioPath = `local:${localId}`;
+  const record = {
+    course, topic, status: "done", audio_path: audioPath,
+    duration_sec: Number.isFinite(duration) && duration > 0 ? duration : 0,
+    transcript, notes_json: notes, note_line: noteLine,
+  };
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ ok: true, session: data });
+  // Repeated POSTs update the same session instead of creating duplicates.
+  const existing = await supabaseAdmin.from("sessions").select("id")
+    .eq("audio_path", audioPath).maybeSingle();
+
+  if (existing.error) return NextResponse.json({ error: existing.error.message }, { status: 500 });
+
+  const result = existing.data
+    ? await supabaseAdmin.from("sessions").update(record).eq("id", existing.data.id)
+        .select("id,created_at").single()
+    : await supabaseAdmin.from("sessions").insert(record).select("id,created_at").single();
+
+  if (result.error) return NextResponse.json({ error: result.error.message }, { status: 500 });
+  return NextResponse.json({ ok: true, session: result.data });
 }
